@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Power BI Carousel</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Mono:wght@400;500&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0a0c10;
+      color: #e8eaf0;
+      font-family: 'Syne', sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      padding: 48px 56px;
+      text-align: center;
+      max-width: 500px;
+      width: 90%;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 28px;
+      opacity: 0.45;
+    }
+    .logo span {
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      line-height: 1.3;
+    }
+    h1 em { font-style: normal; color: #f5a623; }
+
+    .subtitle {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: #6b7280;
+      margin-bottom: 36px;
+      letter-spacing: 0.04em;
+    }
+
+    /* ring */
+    .ring-wrap {
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 28px; position: relative;
+    }
+    .ring-wrap svg { transform: rotate(-90deg); }
+    circle.track { fill: none; stroke: rgba(255,255,255,0.06); stroke-width: 5; }
+    circle.prog  {
+      fill: none; stroke: #f5a623; stroke-width: 5; stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear;
+    }
+    .ring-inner {
+      position: absolute;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .ring-time {
+      font-family: 'DM Mono', monospace;
+      font-size: 30px; font-weight: 500; color: #f5a623; line-height: 1;
+    }
+    .ring-label {
+      font-size: 9px; letter-spacing: 0.15em;
+      text-transform: uppercase; color: #6b7280; margin-top: 5px;
+    }
+
+    /* dots */
+    .dots { display: flex; gap: 8px; justify-content: center; margin-bottom: 28px; }
+    .dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: rgba(255,255,255,0.1); transition: all 0.3s; cursor: pointer;
+    }
+    .dot:hover { background: rgba(245,166,35,0.5); }
+    .dot.active { background: #f5a623; transform: scale(1.4); }
+    .dot.done   { background: rgba(245,166,35,0.3); }
+
+    /* status badge */
+    #status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 999px;
+      padding: 7px 16px;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: #9ca3af;
+      margin-bottom: 20px;
+    }
+    .pulse {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #22c55e;
+      animation: pulse 1.5s infinite;
+    }
+    .pulse.paused { background: #ef4444; animation: none; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* buttons */
+    .btns { display: flex; gap: 10px; justify-content: center; margin-bottom: 24px; }
+    .btn {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #e8eaf0;
+      font-family: 'Syne', sans-serif;
+      font-size: 11px; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 8px 18px; border-radius: 8px;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .btn:hover { background: rgba(255,255,255,0.1); border-color: #f5a623; color: #f5a623; }
+    .btn.danger:hover { border-color: #ef4444; color: #ef4444; }
+
+    .info {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px; color: #374151; line-height: 1.9;
+    }
+    .info strong { color: #6b7280; }
+
+    /* popup warning */
+    #popup-warn {
+      display: none;
+      position: fixed;
+      top: 20px; left: 50%; transform: translateX(-50%);
+      background: #ef4444;
+      color: #fff;
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      padding: 12px 24px;
+      border-radius: 10px;
+      z-index: 100;
+      text-align: center;
+      max-width: 380px;
+      line-height: 1.6;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+    #popup-warn.show { display: block; }
+
+    /* progress bar */
+    #progress-bar {
+      position: fixed; bottom: 0; left: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #f5a623, #e8445a);
+      width: 100%; transform-origin: left;
+      transition: transform 1s linear; z-index: 10;
+    }
+
+    /* test badge */
+    .test-badge {
+      position: fixed;
+      top: 16px; right: 16px;
+      background: #e8445a;
+      color: #fff;
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      z-index: 20;
+    }
+  </style>
+</head>
+<body>
+
+<div class="test-badge">⚡ modo teste — 30s</div>
+
+<div id="popup-warn">
+  ⚠️ Pop-up bloqueado! Clique no ícone de pop-up na barra do navegador e selecione <strong>"Sempre permitir"</strong>, depois clique em Iniciar.
+</div>
+
+<div class="card">
+  <div class="logo">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+      <rect x="2" y="3" width="9" height="10" rx="1.5" fill="#f5a623"/>
+      <rect x="13" y="3" width="9" height="6" rx="1.5" fill="#f5a623" opacity=".6"/>
+      <rect x="13" y="11" width="9" height="10" rx="1.5" fill="#f5a623" opacity=".4"/>
+      <rect x="2" y="15" width="9" height="6" rx="1.5" fill="#f5a623" opacity=".7"/>
+    </svg>
+    <span>Power BI Carousel</span>
+  </div>
+
+  <h1>Exibindo relatório <em id="idx-display">1</em> de <em id="total-display">6</em></h1>
+  <p class="subtitle">próxima troca em</p>
+
+  <div class="ring-wrap">
+    <svg width="130" height="130" viewBox="0 0 130 130">
+      <circle class="track" cx="65" cy="65" r="56"/>
+      <circle class="prog" id="ring-prog" cx="65" cy="65" r="56"
+        stroke-dasharray="351.86" stroke-dashoffset="0"/>
+    </svg>
+    <div class="ring-inner">
+      <div class="ring-time" id="countdown">0:30</div>
+      <div class="ring-label">restante</div>
+    </div>
+  </div>
+
+  <div class="dots" id="dots"></div>
+
+  <div id="status-badge">
+    <div class="pulse" id="pulse-dot"></div>
+    <span id="status-text">aguardando início</span>
+  </div>
+
+  <div class="btns">
+    <button class="btn" id="btn-start" onclick="start()">▶ Iniciar</button>
+    <button class="btn" id="btn-pause" onclick="togglePause()" style="display:none">⏸ Pausar</button>
+    <button class="btn" onclick="prevSlide()">← Ant</button>
+    <button class="btn" onclick="nextSlide()">Próx →</button>
+  </div>
+
+  <div class="info">
+    <strong>MODO TESTE:</strong> 30 segundos por relatório<br>
+    Para produção, troque <strong>INTERVAL = 30</strong> por <strong>300</strong><br>
+    Mantenha esta aba aberta — o Power BI abre em nova aba
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+
+<script>
+  const URLS = [
+    "https://app.powerbi.com/groups/me/reports/c0a9fe9b-d556-46e8-8e3c-c991e24d933c/0d80236ce93ce5d72d94?experience=power-bi",
+    "https://app.powerbi.com/groups/me/reports/c0a9fe9b-d556-46e8-8e3c-c991e24d933c/40f75af6af6be71943c3?experience=power-bi",
+    "https://app.powerbi.com/groups/me/reports/c0a9fe9b-d556-46e8-8e3c-c991e24d933c/b3461932ab11b8155c4e?experience=power-bi",
+    "https://app.powerbi.com/groups/me/reports/c0a9fe9b-d556-46e8-8e3c-c991e24d933c/95e5b5b045e7d66780a9?experience=power-bi",
+    "https://app.powerbi.com/groups/me/reports/c0a9fe9b-d556-46e8-8e3c-c991e24d933c/2b70eeeee6d5ca0b1d90?experience=power-bi",
+    "https://app.powerbi.com/groups/me/reports/c0a9fe9b-d556-46e8-8e3c-c991e24d933c/b3fb3f03a0daea55c1b0?experience=power-bi",
+  ];
+
+  const INTERVAL = 30; // ⬅ mude para 300 (5 min) em produção
+  const CIRC = 2 * Math.PI * 56; // ~351.86
+
+  let current   = 0;
+  let remaining = INTERVAL;
+  let paused    = false;
+  let started   = false;
+  let ticker    = null;
+  let pbiTab    = null;
+
+  // ── Build dots ──
+  const dotsEl = document.getElementById('dots');
+  URLS.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.title = `Relatório ${i + 1}`;
+    d.addEventListener('click', () => { if (started) goTo(i); });
+    dotsEl.appendChild(d);
+  });
+
+  function fmt(s) {
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  function updateUI() {
+    document.getElementById('countdown').textContent = fmt(remaining);
+    document.getElementById('idx-display').textContent = current + 1;
+    const ratio = remaining / INTERVAL;
+    document.getElementById('ring-prog').style.strokeDashoffset = CIRC * (1 - ratio);
+    document.getElementById('progress-bar').style.transform = `scaleX(${1 - ratio})`;
+    // dots
+    dotsEl.querySelectorAll('.dot').forEach((d, i) => {
+      d.className = 'dot' + (i === current ? ' active' : i < current ? ' done' : '');
+    });
+  }
+
+  function openPBI(url) {
+    // Fecha aba anterior se ainda estiver aberta
+    if (pbiTab && !pbiTab.closed) pbiTab.close();
+    pbiTab = window.open(url, 'pbi_tab');
+    if (!pbiTab) {
+      // Popup bloqueado
+      document.getElementById('popup-warn').classList.add('show');
+      setTimeout(() => document.getElementById('popup-warn').classList.remove('show'), 8000);
+      setStatus('⚠️ pop-up bloqueado!', true);
+      return false;
+    }
+    return true;
+  }
+
+  function setStatus(text, warn = false) {
+    document.getElementById('status-text').textContent = text;
+    document.getElementById('pulse-dot').className = 'pulse' + (warn ? ' paused' : '');
+  }
+
+  function start() {
+    started = true;
+    document.getElementById('btn-start').style.display = 'none';
+    document.getElementById('btn-pause').style.display = '';
+    remaining = INTERVAL;
+    openPBI(URLS[current]);
+    setStatus(`exibindo relatório ${current + 1}`);
+    updateUI();
+    ticker = setInterval(tick, 1000);
+  }
+
+  function tick() {
+    if (paused) return;
+    remaining--;
+    updateUI();
+    if (remaining <= 0) nextSlide();
+  }
+
+  function nextSlide() { goTo((current + 1) % URLS.length); }
+  function prevSlide() { if (started) goTo((current - 1 + URLS.length) % URLS.length); }
+
+  function goTo(idx) {
+    current   = idx;
+    remaining = INTERVAL;
+    const ok  = openPBI(URLS[current]);
+    if (ok) setStatus(`exibindo relatório ${current + 1}`);
+    updateUI();
+  }
+
+  function togglePause() {
+    paused = !paused;
+    document.getElementById('btn-pause').textContent = paused ? '▶ Retomar' : '⏸ Pausar';
+    setStatus(paused ? 'pausado' : `exibindo relatório ${current + 1}`, paused);
+  }
+
+  // Init UI
+  updateUI();
+</script>
+</body>
+</html>
